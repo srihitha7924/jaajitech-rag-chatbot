@@ -11,19 +11,23 @@ from groq import Groq
 
 
 def load_csv():
+
     documents = []
 
     file_path = Path(__file__).parent / "jaaji_data.csv"
 
-    with open(file_path, "r", encoding="utf-8") as file:
+    with open(file_path, "r", encoding="utf-8-sig") as file:
+
         reader = csv.DictReader(file)
 
         for row in reader:
-            title = str(row.get("Title", "")).strip()
-            text = str(row.get("Text", "")).strip()
-            url = str(row.get("URL", "")).strip()
+
+            title = str(row.get("Title") or "").strip()
+            text = str(row.get("Text") or "").strip()
+            url = str(row.get("URL") or "").strip()
 
             if text:
+
                 content = f"{title}. {text}"
 
                 documents.append({
@@ -36,10 +40,33 @@ def load_csv():
 
 
 def get_words(text):
-    return re.findall(r"\b\w+\b", text.lower())
+
+    words = re.findall(r"\b\w+\b", text.lower())
+
+    stop_words = {
+        "what", "is", "the", "a", "an", "and",
+        "does", "do", "it", "its", "of", "for",
+        "in", "to", "how", "can", "are", "was",
+        "with", "about", "provide", "provides",
+        "tell", "me", "please", "company",
+        "services", "service"
+    }
+
+    result = []
+
+    for word in words:
+
+        if word in ["jaajitech", "jaajitech"]:
+            result.extend(["jaaji", "technologies"])
+
+        elif word not in stop_words:
+            result.append(word)
+
+    return result
 
 
 def calculate_similarity(query, document):
+
     query_words = Counter(get_words(query))
     document_words = Counter(get_words(document))
 
@@ -70,6 +97,7 @@ def calculate_similarity(query, document):
 class RAGChatbot:
 
     def __init__(self, documents, client):
+
         self.documents = documents
         self.client = client
 
@@ -78,11 +106,14 @@ class RAGChatbot:
         query = inputs.get("query") or inputs.get("question", "")
 
         if not query:
-            return {"result": "Please enter a question."}
+            return {
+                "result": "Please enter a question."
+            }
 
         ranked_documents = []
 
         for document in self.documents:
+
             score = calculate_similarity(
                 query,
                 document["content"]
@@ -97,11 +128,12 @@ class RAGChatbot:
 
         relevant_documents = [
             document
-            for score, document in ranked_documents[:3]
+            for score, document in ranked_documents[:5]
             if score > 0
         ]
 
         if not relevant_documents:
+
             return {
                 "query": query,
                 "result": "Sorry, I could not find relevant information in the JaajiTech data."
@@ -113,26 +145,33 @@ class RAGChatbot:
         )
 
         prompt = f"""
-You are JaajiTech's AI assistant.
+You are JaajiTech's official AI information assistant.
 
-Answer the user's question using only the information
-provided in the context below.
+Answer the user's question using the JaajiTech information
+provided below.
 
-If the answer is not available in the context,
-clearly say that the information is not available
-in the JaajiTech dataset.
+Instructions:
+- Understand the meaning of the user's question.
+- Use the available context to provide the answer.
+- Explain company information and services clearly.
+- Do not invent facts or services.
+- If the requested information is not available,
+  clearly mention that it is not available in the dataset.
+- Give a simple and helpful answer.
 
-Keep the answer clear, simple and helpful.
-
-Context:
+JaajiTech Data:
 {context}
 
 User Question:
 {query}
+
+Answer:
 """
 
         response = self.client.chat.completions.create(
+
             model="openai/gpt-oss-120b",
+
             messages=[
                 {
                     "role": "system",
@@ -143,6 +182,7 @@ User Question:
                     "content": prompt
                 }
             ],
+
             temperature=0.2,
             max_completion_tokens=500
         )
@@ -156,9 +196,13 @@ User Question:
         }
 
     def run(self, query):
-        return self.invoke({"query": query})["result"]
+
+        return self.invoke({
+            "query": query
+        })["result"]
 
     def __call__(self, inputs):
+
         return self.invoke(inputs)
 
 
@@ -170,6 +214,7 @@ def build_qa_chain():
     )
 
     if not api_key:
+
         raise ValueError(
             "GROQ_API_KEY is missing. Add it in Streamlit Secrets."
         )
@@ -179,6 +224,7 @@ def build_qa_chain():
     documents = load_csv()
 
     if not documents:
+
         raise ValueError(
             "No data found in jaaji_data.csv"
         )
