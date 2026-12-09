@@ -11,23 +11,19 @@ from groq import Groq
 
 
 def load_csv():
-
     documents = []
 
     file_path = Path(__file__).parent / "jaaji_data.csv"
 
     with open(file_path, "r", encoding="utf-8") as file:
-
         reader = csv.DictReader(file)
 
         for row in reader:
-
             title = str(row.get("Title", "")).strip()
             text = str(row.get("Text", "")).strip()
             url = str(row.get("URL", "")).strip()
 
             if text:
-
                 content = f"{title}. {text}"
 
                 documents.append({
@@ -40,12 +36,10 @@ def load_csv():
 
 
 def get_words(text):
-
     return re.findall(r"\b\w+\b", text.lower())
 
 
 def calculate_similarity(query, document):
-
     query_words = Counter(get_words(query))
     document_words = Counter(get_words(document))
 
@@ -57,7 +51,6 @@ def calculate_similarity(query, document):
     score = 0
 
     for word in common_words:
-
         score += query_words[word] * document_words[word]
 
     query_length = math.sqrt(
@@ -77,7 +70,6 @@ def calculate_similarity(query, document):
 class RAGChatbot:
 
     def __init__(self, documents, client):
-
         self.documents = documents
         self.client = client
 
@@ -91,7 +83,6 @@ class RAGChatbot:
         ranked_documents = []
 
         for document in self.documents:
-
             score = calculate_similarity(
                 query,
                 document["content"]
@@ -111,7 +102,6 @@ class RAGChatbot:
         ]
 
         if not relevant_documents:
-
             return {
                 "query": query,
                 "result": "Sorry, I could not find relevant information in the JaajiTech data."
@@ -142,9 +132,7 @@ User Question:
 """
 
         response = self.client.chat.completions.create(
-
-            model="llama-3.3-70b-versatile",
-
+            model="openai/gpt-oss-120b",
             messages=[
                 {
                     "role": "system",
@@ -155,7 +143,6 @@ User Question:
                     "content": prompt
                 }
             ],
-
             temperature=0.2,
             max_completion_tokens=500
         )
@@ -169,11 +156,9 @@ User Question:
         }
 
     def run(self, query):
-
         return self.invoke({"query": query})["result"]
 
     def __call__(self, inputs):
-
         return self.invoke(inputs)
 
 
@@ -185,7 +170,6 @@ def build_qa_chain():
     )
 
     if not api_key:
-
         raise ValueError(
             "GROQ_API_KEY is missing. Add it in Streamlit Secrets."
         )
@@ -195,7 +179,6 @@ def build_qa_chain():
     documents = load_csv()
 
     if not documents:
-
         raise ValueError(
             "No data found in jaaji_data.csv"
         )
